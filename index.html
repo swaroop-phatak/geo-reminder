@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>GeoReminder</title>
+  <style>
+    body {
+      background: #080b14;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      font-family: 'DM Sans', sans-serif;
+      color: #5a6585;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <p>Loading GeoReminder…</p>
+  <!--
+    Entry point: checks auth state and redirects accordingly.
+    - Logged in  → dashboard.html
+    - Logged out → login.html
+  -->
+  <script type="module">
+    import { onAuthStateChange } from "./frontend/services/auth-service.js";
+
+    onAuthStateChange((user) => {
+      if (user) {
+        window.location.href = "./frontend/pages/dashboard.html";
+      } else {
+        window.location.href = "./frontend/pages/login.html";
+      }
+    });
+  </script>
+</body>
+</html>

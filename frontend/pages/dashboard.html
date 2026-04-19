@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>GeoReminder — Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Mono:wght@700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:      #080b14;
+      --surface: #0f1420;
+      --surface2:#141929;
+      --border:  #1e2640;
+      --accent:  #4f6ef7;
+      --accent-h:#3a57e8;
+      --text:    #dde3f5;
+      --muted:   #5a6585;
+      --green:   #4ade80;
+      --red:     #f87171;
+      --yellow:  #fbbf24;
+    }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      background-image:
+        linear-gradient(rgba(79,110,247,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(79,110,247,0.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+    }
+
+    /* ── Nav ── */
+    nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1rem 1.5rem;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .nav-brand {
+      font-family: 'Space Mono', monospace;
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .nav-right { display: flex; align-items: center; gap: 0.75rem; }
+
+    .nav-user {
+      font-size: 0.82rem;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .btn-sm {
+      padding: 0.4rem 0.9rem;
+      border-radius: 8px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      border: 1px solid transparent;
+      text-decoration: none;
+      display: inline-block;
+    }
+
+    .btn-outline {
+      background: transparent;
+      border-color: var(--border);
+      color: var(--muted);
+    }
+
+    .btn-outline:hover { border-color: var(--red); color: var(--red); }
+
+    .btn-accent {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+      box-shadow: 0 2px 8px rgba(79,110,247,0.35);
+    }
+
+    .btn-accent:hover { background: var(--accent-h); }
+
+    /* ── Container ── */
+    .container { max-width: 700px; margin: 0 auto; padding: 2rem 1.5rem; }
+
+    /* ── Status bar ── */
+    .status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 0.85rem 1.25rem;
+      margin-bottom: 1.5rem;
+      animation: fadeUp 0.3s ease both;
+    }
+
+    .status-dot {
+      display: inline-block;
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      margin-right: 8px;
+      background: var(--muted);
+    }
+
+    .status-dot.active { background: var(--green); box-shadow: 0 0 6px var(--green); }
+    .status-dot.error  { background: var(--red);   box-shadow: 0 0 6px var(--red);   }
+
+    .status-text { font-size: 0.85rem; font-weight: 600; }
+    .speed-text  { font-size: 0.78rem; color: var(--muted); font-weight: 500; }
+
+    /* ── Section header ── */
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 1rem;
+    }
+
+    .section-title {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    /* ── Task cards ── */
+    #task-list { display: flex; flex-direction: column; gap: 0.75rem; }
+
+    .task-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.1rem 1.25rem;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 1rem;
+      animation: fadeUp 0.3s ease both;
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    .task-card:hover { border-color: #2d3760; }
+
+    /* Completed tasks are dimmed */
+    .task-card.completed { opacity: 0.4; }
+
+    /*
+      REMINDED state: task was triggered by geofence but NOT completed.
+      Highlighted in amber to signal the user should act on it.
+      This is purely visual — the task is still active/pending in Firestore.
+    */
+    .task-card.reminded {
+      border-color: var(--yellow);
+      background: #1a1204;
+    }
+
+    .task-info { flex: 1; min-width: 0; }
+
+    .task-title {
+      font-size: 0.95rem;
+      font-weight: 600;
+      margin-bottom: 0.4rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .task-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 20px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      border: 1px solid;
+    }
+
+    .badge-green  { color: var(--green);  border-color: #15432b; background: #0b1e12; }
+    .badge-yellow { color: var(--yellow); border-color: #4d3309; background: #1a1204; }
+    .badge-blue   { color: #93c5fd;       border-color: #1e3a5f; background: #0a1e35; }
+    .badge-muted  { color: var(--muted);  border-color: var(--border); background: var(--surface2); }
+
+    .task-actions { display: flex; gap: 0.5rem; flex-shrink: 0; align-items: flex-start; }
+
+    .btn-done {
+      padding: 0.38rem 0.8rem;
+      border-radius: 7px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid #15432b;
+      background: #0b1e12;
+      color: var(--green);
+      font-family: 'DM Sans', sans-serif;
+      transition: all 0.2s;
+    }
+
+    .btn-done:hover { background: #15432b; }
+
+    .btn-delete {
+      padding: 0.38rem 0.7rem;
+      border-radius: 7px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      font-family: 'DM Sans', sans-serif;
+      transition: all 0.2s;
+    }
+
+    .btn-delete:hover { border-color: var(--red); color: var(--red); }
+
+    /* ── Empty state ── */
+    .empty-state {
+      text-align: center;
+      padding: 3rem 1rem;
+      color: var(--muted);
+      animation: fadeUp 0.3s ease both;
+    }
+
+    .empty-state .icon { font-size: 2.5rem; margin-bottom: 0.75rem; }
+    .empty-state p { font-size: 0.9rem; margin-bottom: 1.25rem; }
+
+    /* ── Toast ── */
+    #toast {
+      position: fixed;
+      bottom: 2rem;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: #1a1b0e;
+      border: 1px solid var(--yellow);
+      color: var(--yellow);
+      padding: 0.9rem 1.5rem;
+      border-radius: 12px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+      transition: transform 0.4s cubic-bezier(0.34,1.56,0.64,1);
+      z-index: 999;
+      max-width: 380px;
+      text-align: center;
+    }
+
+    #toast.show { transform: translateX(-50%) translateY(0); }
+
+    /* ── Loader ── */
+    .loader {
+      text-align: center;
+      padding: 2rem;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+
+<nav>
+  <span class="nav-brand">📍 GeoReminder</span>
+  <div class="nav-right">
+    <span class="nav-user" id="nav-user"></span>
+    <a href="./add-task.html" class="btn-sm btn-accent">+ Add Task</a>
+    <button class="btn-sm btn-outline" id="logout-btn">Logout</button>
+  </div>
+</nav>
+
+<div class="container">
+
+  <!-- GPS status bar -->
+  <div class="status-bar">
+    <div>
+      <span class="status-dot" id="gps-dot"></span>
+      <span class="status-text" id="gps-status">Waiting for GPS…</span>
+    </div>
+    <span class="speed-text" id="speed-display"></span>
+  </div>
+
+  <div class="section-header">
+    <span class="section-title">Your Tasks</span>
+    <span class="speed-text" id="task-count"></span>
+  </div>
+
+  <div id="task-list">
+    <div class="loader">Loading tasks…</div>
+  </div>
+
+</div>
+
+<div id="toast"></div>
+
+<script type="module">
+  import { requireAuth, getCurrentUser, logoutUser, onAuthStateChange }
+    from "../services/auth-service.js";
+  import { getUserTasks, deleteTask, completeTask }
+    from "../services/task-service.js";
+  import { startTracking, stopTracking, getCurrentSpeed }
+    from "../services/geo-service.js";
+
+  // ── Auth guard ───────────────────────────────────────────
+  requireAuth("./login.html");
+
+  let tasks        = [];
+  let currentUser  = null;
+
+  /*
+    remindedTaskIds: Set of task IDs that have been triggered by the
+    geofence engine in this session.
+
+    PURPOSE: purely visual — used only to highlight a card in amber
+    so the user knows which task they're near and should act on.
+
+    IMPORTANT: this does NOT affect task.isCompleted or task.isActive.
+    A reminded task is still fully active/pending in Firestore.
+    The ONLY way a task becomes completed is via the "Done" button.
+  */
+  const remindedTaskIds = new Set();
+
+  // ── Auth state ───────────────────────────────────────────
+  onAuthStateChange(async (user) => {
+    if (!user) return;
+    currentUser = user;
+    document.getElementById("nav-user").textContent = user.email;
+    await loadTasks();
+    beginTracking();
+  });
+
+  // ── Load & render tasks ──────────────────────────────────
+  async function loadTasks() {
+    tasks = await getUserTasks(currentUser.uid);
+    renderTasks();
+  }
+
+  function renderTasks() {
+    const list = document.getElementById("task-list");
+    document.getElementById("task-count").textContent =
+      `${tasks.length} task${tasks.length !== 1 ? "s" : ""}`;
+
+    if (tasks.length === 0) {
+      list.innerHTML = `
+        <div class="empty-state">
+          <div class="icon">🗺️</div>
+          <p>No tasks yet. Add your first location-based reminder!</p>
+          <a href="./add-task.html" class="btn-sm btn-accent"
+             style="display:inline-block;padding:0.6rem 1.2rem;border-radius:8px;
+                    background:#4f6ef7;color:#fff;text-decoration:none;font-weight:700">
+            + Add Task
+          </a>
+        </div>`;
+      return;
+    }
+
+    list.innerHTML = tasks.map((task) => {
+      /*
+        Determine card state:
+          - completed → dimmed, no "Done" button
+          - reminded  → amber highlight, still has "Done" button (task is still active)
+          - active    → normal yellow "Active" badge
+      */
+      const isReminded  = remindedTaskIds.has(task.id);
+      const cardClass   = task.isCompleted ? "completed"
+                        : isReminded       ? "reminded"
+                        : "";
+
+      const statusBadge = task.isCompleted
+        ? `<span class="badge badge-green">✓ Done</span>`
+        : isReminded
+          ? `<span class="badge badge-yellow">🔔 Reminded — tap Done when finished</span>`
+          : `<span class="badge badge-yellow">● Active</span>`;
+
+      const doneBtn = !task.isCompleted
+        ? `<button class="btn-done" data-id="${task.id}">✓ Done</button>`
+        : "";
+
+      return `
+        <div class="task-card ${cardClass}" id="card-${task.id}">
+          <div class="task-info">
+            <div class="task-title">${escapeHtml(task.title)}</div>
+            <div class="task-meta">
+              <span class="badge badge-muted">
+                📍 ${task.location.lat.toFixed(4)}, ${task.location.lng.toFixed(4)}
+              </span>
+              <span class="badge badge-muted">⭕ ${task.baseRadius}m</span>
+              <span class="badge badge-muted">⏱ ${task.stayDuration}s stay</span>
+              ${statusBadge}
+            </div>
+          </div>
+          <div class="task-actions">
+            ${doneBtn}
+            <button class="btn-delete" data-id="${task.id}">🗑</button>
+          </div>
+        </div>`;
+    }).join("");
+
+    // Attach button listeners after rendering
+    attachTaskListeners();
+  }
+
+  function attachTaskListeners() {
+    // "Done" buttons — the ONLY way to mark a task complete
+    document.querySelectorAll(".btn-done").forEach((btn) => {
+      btn.addEventListener("click", () => markDone(btn.dataset.id));
+    });
+
+    // Delete buttons
+    document.querySelectorAll(".btn-delete").forEach((btn) => {
+      btn.addEventListener("click", () => removeTask(btn.dataset.id));
+    });
+  }
+
+  // ── GPS tracking ─────────────────────────────────────────
+  function beginTracking() {
+    const activeTasks = tasks.filter((t) => t.isActive && !t.isCompleted);
+
+    startTracking(
+      activeTasks,
+
+      /*
+        onTrigger — called by geo-service when:
+          ✓ user is inside geofence AND
+          ✓ has stayed for the required duration
+
+        What we do here:
+          ✓ Show toast notification
+          ✓ Show browser notification (if permitted)
+          ✓ Highlight the card visually (reminded state)
+          ✓ Update the badge label on the card
+
+        What we do NOT do here:
+          ✗ completeTask()      — not called
+          ✗ task.isCompleted    — not changed
+          ✗ task.isActive       — not changed
+          ✗ Any Firestore write  — none
+
+        Task stays ACTIVE. User must click "Done" to complete it.
+      */
+      (triggeredTask) => {
+        // 1. Show toast
+        showToast(`🔔 Reminder: ${triggeredTask.title}\nYou're at the location!`);
+
+        // 2. Browser notification
+        if (Notification.permission === "granted") {
+          new Notification("GeoReminder 📍", {
+            body: `You're near: ${triggeredTask.title}. Tap Done when finished.`,
+          });
+        }
+
+        // 3. Mark as "reminded" in local UI state only (NOT in Firestore)
+        remindedTaskIds.add(triggeredTask.id);
+
+        // 4. Re-render cards so the amber highlight + new badge appears
+        renderTasks();
+      },
+
+      // onError — GPS problem
+      (errMsg) => {
+        document.getElementById("gps-dot").className    = "status-dot error";
+        document.getElementById("gps-status").textContent = errMsg;
+      }
+    );
+
+    // Update GPS status + speed display every 2 s
+    setInterval(() => {
+      document.getElementById("gps-dot").className      = "status-dot active";
+      document.getElementById("gps-status").textContent = "GPS tracking active";
+      const spd = getCurrentSpeed();
+      document.getElementById("speed-display").textContent =
+        spd > 0.5 ? `${(spd * 3.6).toFixed(1)} km/h` : "Stationary";
+    }, 2000);
+  }
+
+  // ── Task actions ─────────────────────────────────────────
+
+  /*
+    markDone — the ONLY entry point that sets isCompleted = true.
+    Called exclusively via the "Done" button click.
+  */
+  async function markDone(taskId) {
+    await completeTask(currentUser.uid, taskId);
+    // Update local task list state
+    tasks = tasks.map((t) =>
+      t.id === taskId ? { ...t, isCompleted: true, isActive: false } : t
+    );
+    // Clean up reminded state for this task (it's done now)
+    remindedTaskIds.delete(taskId);
+    renderTasks();
+  }
+
+  async function removeTask(taskId) {
+    await deleteTask(currentUser.uid, taskId);
+    tasks = tasks.filter((t) => t.id !== taskId);
+    remindedTaskIds.delete(taskId);
+    renderTasks();
+  }
+
+  // ── Logout ───────────────────────────────────────────────
+  document.getElementById("logout-btn").addEventListener("click", async () => {
+    stopTracking();
+    await logoutUser();
+    window.location.href = "./login.html";
+  });
+
+  // ── Notification permission ──────────────────────────────
+  if ("Notification" in window && Notification.permission === "default") {
+    Notification.requestPermission();
+  }
+
+  // ── Toast ────────────────────────────────────────────────
+  function showToast(message) {
+    const toast = document.getElementById("toast");
+    toast.textContent = message;
+    toast.classList.add("show");
+    setTimeout(() => toast.classList.remove("show"), 6000);
+  }
+
+  // ── Utility ──────────────────────────────────────────────
+  function escapeHtml(str) {
+    return str
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+  }
+</script>
+</body>
+</html>
